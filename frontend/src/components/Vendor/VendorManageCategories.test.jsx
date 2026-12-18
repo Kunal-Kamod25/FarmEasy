@@ -104,4 +104,57 @@ describe("VendorManageCategories", () => {
       );
     });
   });
+
+  test("edits a brand name via PUT /api/brands/:brandId", async () => {
+    global.fetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, data: [] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: [{ id: 6, name: "KisanKraft", description: "Agri tools" }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, message: "Brand updated successfully" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: [{ id: 6, name: "KisanKraft India", description: "Agri tools" }],
+        }),
+      });
+
+    render(
+      <MemoryRouter>
+        <VendorManageCategories />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Brands" }));
+    expect(await screen.findByText("KisanKraft")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit KisanKraft" }));
+    fireEvent.change(screen.getByPlaceholderText("Brand name"), {
+      target: { value: "KisanKraft India" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringMatching(/\/api\/brands\/6$/),
+        expect.objectContaining({
+          method: "PUT",
+          body: JSON.stringify({ name: "KisanKraft India", description: "Agri tools" }),
+        })
+      );
+    });
+
+    expect(await screen.findByText("KisanKraft India")).toBeInTheDocument();
+  });
 });

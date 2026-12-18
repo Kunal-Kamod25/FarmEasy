@@ -60,11 +60,13 @@ const VendorManageCategories = () => {
         body: JSON.stringify(categoryForm),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         showNotification("success", "Category created!");
         setCategoryForm({ name: "", description: "" });
         setShowForm(null);
         fetchCategories();
+      } else {
+        showNotification("error", data.error || data.message || "Failed to create category");
       }
     } catch (err) { 
       console.error(err);
@@ -85,11 +87,13 @@ const VendorManageCategories = () => {
         body: JSON.stringify(subcategoryForm),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         showNotification("success", "Subcategory created!");
         setSubcategoryForm({ name: "", description: "", parentId: "" });
         setShowForm(null);
         fetchCategories();
+      } else {
+        showNotification("error", data.error || data.message || "Failed to create subcategory");
       }
     } catch (err) { 
       console.error(err);
@@ -110,11 +114,13 @@ const VendorManageCategories = () => {
         body: JSON.stringify(brandForm),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         showNotification("success", "Brand created!");
         setBrandForm({ name: "", description: "" });
         setShowForm(null);
         fetchBrands();
+      } else {
+        showNotification("error", data.error || data.message || "Failed to create brand");
       }
     } catch (err) { 
       console.error(err);
@@ -133,17 +139,22 @@ const VendorManageCategories = () => {
     });
   };
 
-  const handleUpdateCategoryItem = async (e) => {
+  const handleUpdateCatalogItem = async (e) => {
     e.preventDefault();
     if (!editingItem) return;
     if (!editingItem.name.trim()) {
       return showNotification("error", "Name is required");
     }
 
+    const isBrand = editingItem.type === "brand";
+    const endpoint = isBrand
+      ? `${API_URL}/api/brands/${editingItem.id}`
+      : `${API_URL}/api/vendor/categories/${editingItem.id}`;
+
     setLoading(true);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`${API_URL}/api/vendor/categories/${editingItem.id}`, {
+      const res = await fetch(endpoint, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -158,7 +169,8 @@ const VendorManageCategories = () => {
       if (res.ok && data.success) {
         showNotification("success", data.message || "Updated successfully!");
         setEditingItem(null);
-        fetchCategories();
+        if (isBrand) fetchBrands();
+        else fetchCategories();
       } else {
         showNotification("error", data.error || data.message || "Failed to update");
       }
@@ -236,13 +248,19 @@ const VendorManageCategories = () => {
           {/* Tabs */}
           <div className="flex gap-2 p-1.5 bg-white/5 rounded-2xl border border-white/10 mb-8">
             <button 
-              onClick={() => setActiveTab("categories")}
+              onClick={() => {
+                setActiveTab("categories");
+                setEditingItem(null);
+              }}
               className={`flex-1 py-3 rounded-xl text-sm font-bold transition ${activeTab === "categories" ? "bg-emerald-500 text-white shadow-lg" : "text-white/50 hover:text-white"}`}
             >
               Categories
             </button>
             <button 
-              onClick={() => setActiveTab("brands")}
+              onClick={() => {
+                setActiveTab("brands");
+                setEditingItem(null);
+              }}
               className={`flex-1 py-3 rounded-xl text-sm font-bold transition ${activeTab === "brands" ? "bg-emerald-500 text-white shadow-lg" : "text-white/50 hover:text-white"}`}
             >
               Brands
@@ -346,7 +364,7 @@ const VendorManageCategories = () => {
                 categories.map(cat => (
                   <div key={cat.id} className="p-6 rounded-[2rem] border border-white/10 bg-white/5 hover:bg-white/8 transition-all group">
                     {editingItem?.type === "category" && editingItem.id === cat.id ? (
-                      <form onSubmit={handleUpdateCategoryItem} className="space-y-3 mb-4">
+                      <form onSubmit={handleUpdateCatalogItem} className="space-y-3 mb-4">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold uppercase tracking-widest text-emerald-300">
                             Edit Category
@@ -434,7 +452,7 @@ const VendorManageCategories = () => {
                     )}
 
                     {editingItem?.type === "subcategory" && editingItem.parentId === cat.id && (
-                      <form onSubmit={handleUpdateCategoryItem} className="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+                      <form onSubmit={handleUpdateCatalogItem} className="mt-4 pt-4 border-t border-white/10 space-y-2.5">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold uppercase tracking-widest text-cyan-300">
                             Edit Subcategory
@@ -486,14 +504,77 @@ const VendorManageCategories = () => {
               brands.length > 0 ? (
                 <div className="grid grid-cols-1 gap-4">
                   {brands.map(brand => (
-                    <div key={brand.id} className="p-6 rounded-[2rem] border border-white/10 bg-white/5 hover:border-amber-500/30 transition-all group flex items-center gap-5">
-                      <div className="w-14 h-14 rounded-2xl bg-amber-500/10 flex items-center justify-center font-black text-2xl text-amber-500/40 group-hover:bg-amber-500/20 transition">
-                        {brand.name.charAt(0)}
-                      </div>
-                      <div>
-                        <h4 className="text-lg font-bold group-hover:text-amber-400 transition">{brand.name}</h4>
-                        <p className="text-sm text-white/40">{brand.description || "Active Brand"}</p>
-                      </div>
+                    <div key={brand.id} className="p-6 rounded-[2rem] border border-white/10 bg-white/5 hover:border-amber-500/30 transition-all group">
+                      {editingItem?.type === "brand" && editingItem.id === brand.id ? (
+                        <form onSubmit={handleUpdateCatalogItem} className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase tracking-widest text-amber-300">
+                              Edit Brand
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEditingItem(null)}
+                              className="text-white/40 hover:text-white"
+                              aria-label="Cancel brand edit"
+                            >
+                              <X size={16} />
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editingItem.name}
+                            onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
+                            onKeyDown={(e) => e.key === "Escape" && setEditingItem(null)}
+                            placeholder="Brand name"
+                            className="w-full bg-[#04110d] border border-amber-500/40 rounded-xl px-4 py-2.5 text-sm focus:border-amber-400 transition outline-none"
+                          />
+                          <textarea
+                            rows={2}
+                            value={editingItem.description}
+                            onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
+                            placeholder="Brand description..."
+                            className="w-full bg-[#04110d] border border-white/10 rounded-xl px-4 py-2 text-sm focus:border-amber-400 transition outline-none resize-none"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="submit"
+                              disabled={loading}
+                              className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[#04110d] rounded-xl font-bold text-xs transition disabled:opacity-50"
+                            >
+                              {loading ? "Saving..." : "Save"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingItem(null)}
+                              className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl font-bold text-xs text-white/70 transition"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-5 min-w-0">
+                            <div className="w-14 h-14 shrink-0 rounded-2xl bg-amber-500/10 flex items-center justify-center font-black text-2xl text-amber-500/40 group-hover:bg-amber-500/20 transition">
+                              {brand.name.charAt(0)}
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="text-lg font-bold group-hover:text-amber-400 transition truncate">{brand.name}</h4>
+                              <p className="text-sm text-white/40 line-clamp-2">{brand.description || "Active Brand"}</p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => startEditing(brand, "brand")}
+                            aria-label={`Edit ${brand.name}`}
+                            title="Edit brand"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] font-semibold text-white/70 hover:text-amber-300 hover:border-amber-500/40 transition shrink-0"
+                          >
+                            <Pencil size={12} /> Edit
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

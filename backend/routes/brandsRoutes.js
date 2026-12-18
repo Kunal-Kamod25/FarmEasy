@@ -105,4 +105,80 @@ router.post("/", verifyToken, async (req, res) => {
   }
 });
 
+// ===== UPDATE BRAND =====
+router.put("/:brandId", verifyToken, async (req, res) => {
+  try {
+    const { brandId } = req.params;
+    const { name, description } = req.body;
+    const trimmedName = (name || "").trim();
+
+    if (!trimmedName) {
+      return res.status(400).json({
+        success: false,
+        error: "Brand name is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      "SELECT id, name, description, slug FROM brands WHERE id = ?",
+      [brandId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: "Brand not found",
+      });
+    }
+
+    const [duplicates] = await db.query(
+      "SELECT id FROM brands WHERE LOWER(name) = LOWER(?) AND id != ?",
+      [trimmedName, brandId]
+    );
+
+    if (duplicates.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: "Brand with this name already exists",
+      });
+    }
+
+    const baseSlug =
+      trimmedName
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/[^a-z0-9-]/g, "") || `brand-${brandId}`;
+
+    const [slugMatches] = await db.query(
+      "SELECT id FROM brands WHERE slug = ? AND id != ?",
+      [baseSlug, brandId]
+    );
+    const finalSlug = slugMatches.length > 0 ? `${baseSlug}-${brandId}` : baseSlug;
+    const nextDescription =
+      description !== undefined ? description?.trim() || null : rows[0].description;
+
+    await db.query(
+      "UPDATE brands SET name = ?, description = ?, slug = ? WHERE id = ?",
+      [trimmedName, nextDescription, finalSlug, brandId]
+    );
+
+    res.json({
+      success: true,
+      data: {
+        id: Number(brandId),
+        name: trimmedName,
+        description: nextDescription,
+        slug: finalSlug,
+      },
+      message: "Brand updated successfully",
+    });
+  } catch (error) {
+    console.error("Error updating brand:", error);
+    res.status(500).json({
+      success: false,
+      error: "Failed to update brand",
+    });
+  }
+});
+
 module.exports = router;
