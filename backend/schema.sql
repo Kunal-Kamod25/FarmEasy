@@ -481,7 +481,7 @@ CREATE TABLE "users" (
   "password_hash" varchar(255) NOT NULL,
   "role" varchar(50) DEFAULT 'user',
   "created_at" timestamp NULL DEFAULT CURRENT_TIMESTAMP,
-  "phone_number" varchar(20) NOT NULL,
+  "phone_number" varchar(20) DEFAULT NULL,
   "address" text,
   "city" varchar(100) DEFAULT NULL,
   "state" varchar(100) DEFAULT NULL,

@@ -40,6 +40,7 @@ router.put("/products/:id", verifyToken, upload.single("product_image"), vendorC
 const categoryController = require("../controllers/categoryController");
 router.post("/categories", verifyToken, categoryController.createCategory);
 router.post("/categories/subcategory", verifyToken, categoryController.createSubcategory);
+router.put("/categories/:id", verifyToken, categoryController.updateCategory);
 router.get("/categories/dropdown", categoryController.getCategoriesForDropdown);
 
 // ========== DASHBOARD ==========

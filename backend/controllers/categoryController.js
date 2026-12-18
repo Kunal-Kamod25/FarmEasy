@@ -405,6 +405,84 @@ exports.createSubcategory = async (req, res) => {
   }
 };
 
+// ===== VENDOR: UPDATE CATEGORY OR SUBCATEGORY =====
+exports.updateCategory = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, description } = req.body;
+    const trimmedName = (name || "").trim();
+
+    if (!trimmedName) {
+      return res.status(400).json({ success: false, error: "Category name is required" });
+    }
+
+    const [rows] = await db.query(
+      "SELECT id, name, description, parent_id, slug FROM categories WHERE id = ?",
+      [id]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, error: "Category not found" });
+    }
+
+    const existingRow = rows[0];
+    const isSubcategory = existingRow.parent_id !== null;
+
+    const duplicateSql = isSubcategory
+      ? "SELECT id FROM categories WHERE parent_id = ? AND LOWER(name) = LOWER(?) AND id != ?"
+      : "SELECT id FROM categories WHERE parent_id IS NULL AND LOWER(name) = LOWER(?) AND id != ?";
+    const duplicateParams = isSubcategory
+      ? [existingRow.parent_id, trimmedName, id]
+      : [trimmedName, id];
+
+    const [duplicates] = await db.query(duplicateSql, duplicateParams);
+    if (duplicates.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: isSubcategory
+          ? "Subcategory with this name already exists under this parent"
+          : "Category with this name already exists",
+      });
+    }
+
+    const baseSlug =
+      trimmedName
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/[^\w-]/g, "") || `category-${id}`;
+
+    const [slugMatches] = await db.query(
+      "SELECT id FROM categories WHERE slug = ? AND id != ?",
+      [baseSlug, id]
+    );
+    const finalSlug = slugMatches.length > 0 ? `${baseSlug}-${id}` : baseSlug;
+    const nextDescription =
+      description !== undefined ? description : existingRow.description;
+
+    await db.query(
+      "UPDATE categories SET name = ?, description = ?, slug = ? WHERE id = ?",
+      [trimmedName, nextDescription || "", finalSlug, id]
+    );
+
+    res.json({
+      success: true,
+      message: isSubcategory
+        ? "Subcategory updated successfully"
+        : "Category updated successfully",
+      data: {
+        id: Number(id),
+        parentId: existingRow.parent_id,
+        name: trimmedName,
+        description: nextDescription || "",
+        slug: finalSlug,
+      },
+    });
+  } catch (error) {
+    console.error("Error updating category:", error);
+    res.status(500).json({ success: false, error: "Failed to update category" });
+  }
+};
+
 // ===== VENDOR: GET CATEGORIES FOR DROPDOWN =====
 exports.getCategoriesForDropdown = async (req, res) => {
   try {

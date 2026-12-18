@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { 
   Plus, X, AlertCircle, Check, Sprout, Sparkles, 
   Layers, Tag, ShieldCheck, ArrowLeft, Search, 
-  LayoutDashboard, Archive, Briefcase
+  LayoutDashboard, Archive, Briefcase, Pencil
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../../config";
@@ -20,6 +20,7 @@ const VendorManageCategories = () => {
   const [categoryForm, setCategoryForm] = useState({ name: "", description: "" });
   const [subcategoryForm, setSubcategoryForm] = useState({ name: "", description: "", parentId: "" });
   const [brandForm, setBrandForm] = useState({ name: "", description: "" });
+  const [editingItem, setEditingItem] = useState(null);
 
   useEffect(() => {
     fetchCategories();
@@ -120,6 +121,53 @@ const VendorManageCategories = () => {
       showNotification("error", "Failed to create"); 
     }
     finally { setLoading(false); }
+  };
+
+  const startEditing = (item, type, parentId = null) => {
+    setEditingItem({
+      id: item.id,
+      type,
+      parentId,
+      name: item.name || "",
+      description: item.description || "",
+    });
+  };
+
+  const handleUpdateCategoryItem = async (e) => {
+    e.preventDefault();
+    if (!editingItem) return;
+    if (!editingItem.name.trim()) {
+      return showNotification("error", "Name is required");
+    }
+
+    setLoading(true);
+    try {
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${API_URL}/api/vendor/categories/${editingItem.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: editingItem.name.trim(),
+          description: editingItem.description,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showNotification("success", data.message || "Updated successfully!");
+        setEditingItem(null);
+        fetchCategories();
+      } else {
+        showNotification("error", data.error || data.message || "Failed to update");
+      }
+    } catch (err) {
+      console.error(err);
+      showNotification("error", "Failed to update");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -297,19 +345,137 @@ const VendorManageCategories = () => {
               categories.length > 0 ? (
                 categories.map(cat => (
                   <div key={cat.id} className="p-6 rounded-[2rem] border border-white/10 bg-white/5 hover:bg-white/8 transition-all group">
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className="text-lg font-bold group-hover:text-emerald-400 transition">{cat.name}</h4>
-                      <span className="text-[10px] font-black uppercase text-emerald-500/50">{cat.subcategories?.length || 0} Subs</span>
-                    </div>
-                    <p className="text-sm text-white/40 line-clamp-2 mb-4">{cat.description || "No description provided."}</p>
+                    {editingItem?.type === "category" && editingItem.id === cat.id ? (
+                      <form onSubmit={handleUpdateCategoryItem} className="space-y-3 mb-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-widest text-emerald-300">
+                            Edit Category
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingItem(null)}
+                            className="text-white/40 hover:text-white"
+                            aria-label="Cancel category edit"
+                          >
+                            <X size={16} />
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingItem.name}
+                          onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
+                          onKeyDown={(e) => e.key === "Escape" && setEditingItem(null)}
+                          placeholder="Category name"
+                          className="w-full bg-[#04110d] border border-emerald-500/40 rounded-xl px-4 py-2.5 text-sm focus:border-emerald-400 transition outline-none"
+                        />
+                        <textarea
+                          rows={2}
+                          value={editingItem.description}
+                          onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
+                          placeholder="Category description..."
+                          className="w-full bg-[#04110d] border border-white/10 rounded-xl px-4 py-2 text-sm focus:border-emerald-400 transition outline-none resize-none"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            disabled={loading}
+                            className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 rounded-xl font-bold text-xs transition disabled:opacity-50"
+                          >
+                            {loading ? "Saving..." : "Save"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingItem(null)}
+                            className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl font-bold text-xs text-white/70 transition"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between mb-2 gap-3">
+                          <h4 className="text-lg font-bold group-hover:text-emerald-400 transition">{cat.name}</h4>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[10px] font-black uppercase text-emerald-500/50">{cat.subcategories?.length || 0} Subs</span>
+                            <button
+                              type="button"
+                              onClick={() => startEditing(cat, "category")}
+                              aria-label={`Edit ${cat.name}`}
+                              title="Edit category"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] font-semibold text-white/70 hover:text-emerald-300 hover:border-emerald-500/40 transition"
+                            >
+                              <Pencil size={12} /> Edit
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-sm text-white/40 line-clamp-2 mb-4">{cat.description || "No description provided."}</p>
+                      </>
+                    )}
+
                     {cat.subcategories && cat.subcategories.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {cat.subcategories.map(sub => (
-                          <span key={sub.id} className="px-3 py-1 bg-emerald-500/5 border border-emerald-500/10 rounded-lg text-[10px] font-bold text-emerald-100/60">
-                            {sub.name}
+                          <span key={sub.id} className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500/5 border border-emerald-500/10 rounded-lg text-[10px] font-bold text-emerald-100/70">
+                            <span>{sub.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => startEditing(sub, "subcategory", cat.id)}
+                              aria-label={`Edit ${sub.name}`}
+                              title="Edit subcategory"
+                              className="text-white/40 hover:text-cyan-300 transition"
+                            >
+                              <Pencil size={11} />
+                            </button>
                           </span>
                         ))}
                       </div>
+                    )}
+
+                    {editingItem?.type === "subcategory" && editingItem.parentId === cat.id && (
+                      <form onSubmit={handleUpdateCategoryItem} className="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold uppercase tracking-widest text-cyan-300">
+                            Edit Subcategory
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingItem(null)}
+                            className="text-white/40 hover:text-white"
+                            aria-label="Cancel subcategory edit"
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editingItem.name}
+                            onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
+                            onKeyDown={(e) => e.key === "Escape" && setEditingItem(null)}
+                            placeholder="Subcategory name"
+                            className="flex-1 bg-[#04110d] border border-cyan-500/40 rounded-xl px-3.5 py-2 text-xs focus:border-cyan-400 transition outline-none"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="submit"
+                              disabled={loading}
+                              className="px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-[#04110d] rounded-xl font-bold text-xs transition disabled:opacity-50"
+                            >
+                              {loading ? "Saving..." : "Save"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingItem(null)}
+                              className="px-3.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl font-bold text-xs text-white/70 transition"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      </form>
                     )}
                   </div>
                 ))

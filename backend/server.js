@@ -212,6 +212,18 @@ async function initializeDatabase() {
 
     console.log("✅ Database table checks complete!");
     
+    // ===== ENSURE users.phone_number IS NULLABLE (for Google OAuth sign-up) =====
+    try {
+      const [phoneCol] = await db.query(`SHOW COLUMNS FROM users LIKE 'phone_number'`);
+      if (phoneCol.length > 0 && phoneCol[0].Null === "NO") {
+        console.log("🔄 Updating users.phone_number to allow NULL...");
+        await db.query(`ALTER TABLE users MODIFY COLUMN phone_number VARCHAR(20) DEFAULT NULL`);
+        console.log("✅ users.phone_number now allows NULL!");
+      }
+    } catch (phoneErr) {
+      console.error("⚠️ phone_number migration note:", phoneErr.message);
+    }
+
     // ===== ADD GST VERIFICATION COLUMNS to seller table if missing =====
     try {
       const [cols] = await db.query(`SHOW COLUMNS FROM seller LIKE 'gst_verified'`);
