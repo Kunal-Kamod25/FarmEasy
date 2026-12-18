@@ -1,5 +1,5 @@
 const db = require("../config/db");
-const s3 = require("../config/s3");
+const { deleteFromCloudinary } = require("../config/cloudinary");
 
 // ===========================================================================
 // GET VENDOR PROFILE
@@ -122,36 +122,22 @@ exports.updateProfile = async (req, res) => {
       bio, store_name, gst_number
     } = req.body;
 
-    // S3Storage middleware uploads to S3 and req.file.path is the full S3 URL
+    // Upload middleware stores file on Cloudinary and req.file.path is the full URL
     const profilePic = req.file ? req.file.path : null;
 
-    // If uploading new profile pic, delete old one from S3
+    // If uploading new profile pic, delete old one from Cloudinary
     if (profilePic) {
       try {
         const [userRows] = await db.query(
           "SELECT profile_pic FROM users WHERE id = ?",
           [userId]
         );
-        
+
         if (userRows.length > 0 && userRows[0].profile_pic) {
-          const oldImageUrl = userRows[0].profile_pic;
-          const s3Key = extractS3KeyFromUrl(oldImageUrl);
-          
-          s3.deleteObject(
-            {
-              Bucket: process.env.AWS_S3_BUCKET_NAME,
-              Key: s3Key
-            },
-            (error) => {
-              if (error) {
-                console.error("S3 Delete Error for old profile pic:", error);
-              }
-            }
-          );
+          await deleteFromCloudinary(userRows[0].profile_pic);
         }
       } catch (error) {
-        console.error("Error getting old profile pic:", error);
-        // Continue with update even if delete fails
+        console.error("Error cleaning up old profile pic:", error);
       }
     }
 
@@ -235,19 +221,3 @@ exports.updateProfile = async (req, res) => {
     res.status(500).json({ message: "Server error while updating profile" });
   }
 };
-
-// ===========================================================================
-// HELPER FUNCTION: Extract S3 key from full S3 URL
-// ===========================================================================
-function extractS3KeyFromUrl(url) {
-  try {
-    const parts = url.split('.amazonaws.com/');
-    if (parts.length > 1) {
-      return parts[1]; // Returns: farmeasy/filename.jpg
-    }
-    return url;
-  } catch (error) {
-    console.error("Error extracting S3 key:", error);
-    return url;
-  }
-}

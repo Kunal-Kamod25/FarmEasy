@@ -6,11 +6,11 @@
 // =====================================================
 
 const CropExchange = require("../models/CropExchange");
-const s3 = require("../config/s3");
+const { deleteFromCloudinary } = require("../config/cloudinary");
 
-// ===== UPLOAD EXCHANGE IMAGE TO S3 =====
+// ===== UPLOAD EXCHANGE IMAGE TO CLOUDINARY =====
 // POST /api/exchange/upload-image
-// Frontend uploads image, backend returns S3 URL
+// Frontend uploads image, backend returns Cloudinary URL
 exports.uploadImage = async (req, res) => {
   try {
     if (!req.file) {
@@ -20,12 +20,12 @@ exports.uploadImage = async (req, res) => {
       });
     }
 
-    // req.file.path is the full S3 HTTPS URL from S3Storage middleware
+    // req.file.path is the full Cloudinary HTTPS URL (or /uploads/... locally)
     const imageUrl = req.file.path;
 
     res.json({
       success: true,
-      imageUrl, // Return S3 URL to frontend
+      imageUrl,
     });
   } catch (error) {
     console.error("Image upload error:", error);
@@ -211,33 +211,16 @@ exports.deleteListing = async (req, res) => {
       return res.status(403).json({ error: "Not authorized" });
     }
 
-    // ===== DELETE IMAGES FROM S3 =====
+    // ===== DELETE IMAGES FROM CLOUDINARY =====
     if (listing.exchange_images) {
       try {
-        const imageUrls = Array.isArray(listing.exchange_images) 
-          ? listing.exchange_images 
+        const imageUrls = Array.isArray(listing.exchange_images)
+          ? listing.exchange_images
           : [listing.exchange_images];
-        
-        imageUrls.forEach(imageUrl => {
-          if (imageUrl && imageUrl.includes('.amazonaws.com')) {
-            const s3Key = extractS3KeyFromUrl(imageUrl);
-            
-            s3.deleteObject(
-              {
-                Bucket: process.env.AWS_S3_BUCKET_NAME,
-                Key: s3Key
-              },
-              (error) => {
-                if (error) {
-                  console.error("S3 Delete Error for exchange image:", error);
-                }
-              }
-            );
-          }
-        });
+
+        await Promise.all(imageUrls.map((imageUrl) => deleteFromCloudinary(imageUrl)));
       } catch (error) {
         console.error("Error deleting exchange images:", error);
-        // Continue with deletion even if S3 delete fails
       }
     }
 
@@ -249,17 +232,3 @@ exports.deleteListing = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
-
-// ===== HELPER FUNCTION: Extract S3 key from full S3 URL =====
-function extractS3KeyFromUrl(url) {
-  try {
-    const parts = url.split('.amazonaws.com/');
-    if (parts.length > 1) {
-      return parts[1]; // Returns: farmeasy/filename.jpg
-    }
-    return url;
-  } catch (error) {
-    console.error("Error extracting S3 key:", error);
-    return url;
-  }
-}

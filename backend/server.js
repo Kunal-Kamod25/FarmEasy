@@ -9,20 +9,20 @@
 //    which checks the JWT token from the Authorization header
 // 4. Controllers talk to MySQL through the db.js pool
 // 5. Multer middleware handles file uploads (product images, profile pics, exchange images)
-//    and uploads them directly to AWS S3 bucket
-// 6. S3 returns HTTPS URLs which are stored in MySQL for display in frontend
+//    and uploads them directly to Cloudinary (with local /uploads fallback)
+// 6. Cloudinary returns HTTPS URLs which are stored in MySQL for display in frontend
 //
 // IMAGE UPLOAD FLOW:
 //   Frontend sends POST /api/vendor/products with FormData (fields + image file)
 //   -> Express parses it
 //   -> verifyToken middleware checks JWT
-//   -> multer middleware with S3Storage uploads to AWS S3
-//   -> S3 returns full HTTPS URL: https://farmeasy-uploads.s3.amazonaws.com/farmeasy/timestamp-id.jpg
-//   -> Backend stores this S3 URL in MySQL
-//   -> Frontend displays image using the S3 URL directly
+//   -> multer middleware with CloudinaryStorage uploads to Cloudinary
+//   -> Cloudinary returns full HTTPS URL: https://res.cloudinary.com/.../farmeasy/timestamp-id.jpg
+//   -> Backend stores this Cloudinary URL in MySQL
+//   -> Frontend displays image using the Cloudinary URL directly
 // ===========================================================================
 
-require("dotenv").config();   // loads .env variables (DB credentials, JWT secret, AWS credentials)
+require("dotenv").config();   // loads .env variables (DB credentials, JWT secret, Cloudinary credentials)
 
 const express = require("express");
 const cors = require("cors");
@@ -51,7 +51,7 @@ app.use(cors(corsOptions));              // CORS with specific origins
 app.use(express.json());      // parses JSON request bodies
 app.use("/uploads", express.static(path.join(__dirname, "uploads"))); // Serve local uploads
 
-// Images are now stored on AWS S3 — automatic handling via multer + S3Storage middleware
+// Images are stored on Cloudinary (with local /uploads fallback when unconfigured)
 
 // ================= ROUTES =================
 // each route file handles one area of the app

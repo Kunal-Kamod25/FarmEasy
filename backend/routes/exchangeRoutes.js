@@ -17,7 +17,7 @@ const router = express.Router();
 // ===== IMAGE UPLOAD (Protected) =====
 
 /**
- * Upload single exchange listing image to S3
+ * Upload single exchange listing image to Cloudinary
  * POST /api/exchange/upload-image
  * Field name: "exchange_image"
  */

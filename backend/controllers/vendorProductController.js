@@ -1,5 +1,5 @@
 const db = require("../config/db");
-const s3 = require("../config/s3");
+const { deleteFromCloudinary } = require("../config/cloudinary");
 
 // ===========================================================================
 // HELPER FUNCTIONS
@@ -23,20 +23,6 @@ const toNullableInt = (value) => {
   const parsed = Number.parseInt(value, 10);
   return Number.isNaN(parsed) ? null : parsed;
 };
-
-// Extract S3 key from full S3 URL
-function extractS3KeyFromUrl(url) {
-  try {
-    const parts = url.split('.amazonaws.com/');
-    if (parts.length > 1) {
-      return parts[1];
-    }
-    return url;
-  } catch (error) {
-    console.error("Error extracting S3 key:", error);
-    return url;
-  }
-}
 
 // ===========================================================================
 // GET VENDOR'S OWN PRODUCTS
@@ -123,7 +109,10 @@ exports.updateProduct = async (req, res) => {
 
     const sellerId = seller[0].id;
 
-    const [existingProduct] = await db.query("SELECT id FROM product WHERE id = ? AND seller_id = ?", [productId, sellerId]);
+    const [existingProduct] = await db.query(
+      "SELECT id, product_image FROM product WHERE id = ? AND seller_id = ?",
+      [productId, sellerId]
+    );
     if (!existingProduct.length) {
       return res.status(404).json({ message: "Product not found or unauthorized" });
     }
@@ -131,6 +120,8 @@ exports.updateProduct = async (req, res) => {
     const productImage = req.file ? req.file.path : null;
 
     if (productImage) {
+      await deleteFromCloudinary(existingProduct[0].product_image);
+
       await db.query(`
         UPDATE product 
         SET product_name = ?, product_description = ?, price = ?, category_id = ?, brand_id = ?, product_quantity = ?, product_image = ?
@@ -233,19 +224,7 @@ exports.deleteProduct = async (req, res) => {
     }
 
     if (product[0].product_image) {
-      const s3Key = extractS3KeyFromUrl(product[0].product_image);
-      
-      s3.deleteObject(
-        {
-          Bucket: process.env.AWS_S3_BUCKET_NAME,
-          Key: s3Key
-        },
-        (error) => {
-          if (error) {
-            console.error("S3 Delete Error:", error);
-          }
-        }
-      );
+      await deleteFromCloudinary(product[0].product_image);
     }
 
     const [result] = await db.query(

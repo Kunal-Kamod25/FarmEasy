@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const { deleteFromCloudinary } = require("../config/cloudinary");
 
 const mapProfileRow = (row) => {
   const fullName = (row.full_name || "").trim();
@@ -45,10 +46,21 @@ exports.updateProfile = async (req, res) => {
       });
     }
 
-    // Handle profile image upload via S3 (path contains full URL)
+    // Handle profile image upload via Cloudinary (path contains full URL or local /uploads)
     let profilePicPath = null;
     if (req.file) {
       profilePicPath = req.file.path;
+      try {
+        const [userRows] = await db.execute(
+          "SELECT profile_pic FROM users WHERE id = ?",
+          [userId]
+        );
+        if (userRows.length > 0 && userRows[0].profile_pic) {
+          await deleteFromCloudinary(userRows[0].profile_pic);
+        }
+      } catch (cleanupErr) {
+        console.error("Error cleaning up old profile pic:", cleanupErr);
+      }
     }
 
     let sql, params;
